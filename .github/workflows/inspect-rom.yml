@@ -47,6 +47,13 @@ jobs:
             echo "Total archive entries:"
             wc -l < report/file-list.txt
           } > report/inspection-summary.txt
+      - name: Upload ROM ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinkai-rom-zip
+          path: work/shinkai-rom.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload inspection report
         uses: actions/upload-artifact@v4
         with:
