@@ -2,6 +2,11 @@ name: Inspect Shinkai ROM
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/inspect-rom.yml
 
 permissions:
   contents: read
