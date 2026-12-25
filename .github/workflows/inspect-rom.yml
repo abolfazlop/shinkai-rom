@@ -1,0 +1,53 @@
+name: Inspect Shinkai ROM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shinkai-rom-inspect
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Download ROM on GitHub runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work report
+          URL='https://sourceforge.net/projects/mnzzprjkt/files/rodin/Shinkai/17/Shinkai-Project_rodin-heptakaideka-20261223-1625.zip/download'
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            --output work/shinkai-rom.zip "$URL"
+          test -s work/shinkai-rom.zip
+          sha256sum work/shinkai-rom.zip | tee report/sha256.txt
+          stat -c 'Archive size: %s bytes' work/shinkai-rom.zip | tee report/archive-size.txt
+      - name: Validate archive and inspect contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -tq work/shinkai-rom.zip
+          unzip -Z -1 work/shinkai-rom.zip > report/file-list.txt
+          {
+            echo "Archive validation: PASS"
+            echo
+            echo "Top-level entries:"
+            awk -F/ 'NF { print $1 }' report/file-list.txt | sort -u
+            echo
+            echo "Likely Android image and metadata files:"
+            grep -Ei '(^|/)(boot|vendor_boot|init_boot|dtbo|vbmeta|super|payload|metadata|dynamic_partitions|updater-script|update-binary|android-info|.*\.img$|.*\.dat$|.*\.transfer\.list$)' report/file-list.txt | head -n 300 || true
+            echo
+            echo "Total archive entries:"
+            wc -l < report/file-list.txt
+          } > report/inspection-summary.txt
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinkai-rom-inspection
+          path: report/
+          if-no-files-found: error
+          retention-days: 7
